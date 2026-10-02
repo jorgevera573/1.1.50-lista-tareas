@@ -11,8 +11,32 @@ export async function PUT(
 ) {
   try {
     const { id } = await params;
-    const body = await request.json();
-    const { title, completed } = body;
+
+    let body: unknown;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "El cuerpo debe contener JSON válido" },
+        { status: 400 }
+      );
+    }
+
+    if (
+      typeof body !== "object" ||
+      body === null ||
+      Array.isArray(body)
+    ) {
+      return NextResponse.json(
+        { error: "El cuerpo debe ser un objeto JSON" },
+        { status: 400 }
+      );
+    }
+
+const payload = body as Record<string, unknown>;
+
+    const { title, completed } = payload;
 
     if (!ObjectId.isValid(id)) {
       return NextResponse.json(

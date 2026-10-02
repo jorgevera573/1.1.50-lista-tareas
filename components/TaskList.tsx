@@ -16,29 +16,43 @@ export default function TaskList() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchTasks();
-  }, []);
+    const controller = new AbortController();
 
-  async function fetchTasks() {
-    try {
-      setLoading(true);
+    async function loadTasks() {
+      try {
+        const response = await fetch("/api/tasks", {
+          signal: controller.signal,
+        });
 
-      const response = await fetch("/api/tasks");
+        if (!response.ok) {
+          throw new Error("No se pudieron cargar las tareas");
+        }
 
-      if (!response.ok) {
-        throw new Error("No se pudieron cargar las tareas");
+        const data: Task[] = await response.json();
+
+        if (!controller.signal.aborted) {
+          setTasks(data);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setLoadError(
+            "No se pudieron cargar las tareas. Comprueba la conexión e inténtalo de nuevo."
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
-
-      const data = await response.json();
-      setTasks(data);
-    } catch (error) {
-      console.error("Error fetching tasks:", error);
-    } finally {
-      setLoading(false);
     }
-  }
+
+    void loadTasks();
+
+    return () => controller.abort();
+  }, []);
 
   async function createTask(e: React.FormEvent) {
     e.preventDefault();
@@ -183,6 +197,23 @@ export default function TaskList() {
     return (
       <div className="text-center text-gray-500">
         Cargando tareas...
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="mx-auto max-w-2xl p-6">
+        <p role="alert" className="mb-4 text-red-700">
+          {loadError}
+        </p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="rounded-lg bg-blue-700 px-4 py-2 text-white hover:bg-blue-800"
+        >
+          Reintentar
+        </button>
       </div>
     );
   }
